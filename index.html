@@ -288,5 +288,7 @@ const pages=[...document.querySelectorAll('.page')];
 function route(){let id=location.hash.slice(1)||'home';if(!document.getElementById(id))id='home';pages.forEach(p=>p.classList.toggle('active',p.id===id));window.scrollTo(0,0)}
 window.addEventListener('hashchange',route);route();
 </script>
+
+<script data-analytics-site="todsapol-website" src="https://todsapol-art.github.io/todsapol-website/analytics.js" defer></script>
 </body>
 </html>
