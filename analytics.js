@@ -11,7 +11,15 @@
     if (!sessionId) { sessionId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 's-' + Date.now() + '-' + Math.random().toString(36).slice(2); sessionStorage.setItem(sessionKey, sessionId); }
     var referrerHost = '';
     try { referrerHost = document.referrer ? new URL(document.referrer).hostname : ''; } catch (_) {}
-    var payload = {site_key:siteKey, visitor_id:visitorId, session_id:sessionId, page_path:location.pathname, referrer_host:referrerHost};
-    fetch(endpoint, {method:'POST', mode:'cors', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload), keepalive:true}).catch(function(){});
+    var lastPath = '';
+    function recordPageView() {
+      var pagePath = location.pathname + location.hash;
+      if (pagePath === lastPath) return;
+      lastPath = pagePath;
+      var payload = {site_key:siteKey, visitor_id:visitorId, session_id:sessionId, page_path:pagePath, referrer_host:referrerHost};
+      fetch(endpoint, {method:'POST', mode:'cors', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload), keepalive:true}).catch(function(){});
+    }
+    recordPageView();
+    window.addEventListener('hashchange', recordPageView);
   } catch (_) {}
 })();
