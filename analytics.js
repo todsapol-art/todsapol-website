@@ -20,8 +20,12 @@
       return sessionId;
     }
     var ua = navigator.userAgent || '';
-    var isIPad = /iPad/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    var deviceType = isIPad || /tablet|playbook|silk/i.test(ua) ? 'tablet' :
+    var platform = navigator.platform || '';
+    var touchPoints = Number(navigator.maxTouchPoints || 0);
+    var isIPad = /iPad/i.test(ua) ||
+      ((/Mac/i.test(platform) || /Macintosh/i.test(ua)) && touchPoints > 1);
+    var isTablet = isIPad || /tablet|playbook|silk/i.test(ua);
+    var deviceType = isTablet ? 'tablet' :
       /mobile|android|iphone|ipod/i.test(ua) ? 'mobile' : 'desktop';
     var referrerHost = '';
     try { referrerHost = document.referrer ? new URL(document.referrer).hostname : ''; } catch (_) {}
