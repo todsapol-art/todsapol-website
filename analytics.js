@@ -1,0 +1,17 @@
+(function(){
+  'use strict';
+  var siteKey = "todsapol-website";
+  var endpoint = "https://hesqptegtvrsinrwfmem.supabase.co/functions/v1/track";
+  try {
+    var visitorKey = 'todsapol_analytics_visitor';
+    var sessionKey = 'todsapol_analytics_session';
+    var visitorId = localStorage.getItem(visitorKey);
+    if (!visitorId) { visitorId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'v-' + Date.now() + '-' + Math.random().toString(36).slice(2); localStorage.setItem(visitorKey, visitorId); }
+    var sessionId = sessionStorage.getItem(sessionKey);
+    if (!sessionId) { sessionId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 's-' + Date.now() + '-' + Math.random().toString(36).slice(2); sessionStorage.setItem(sessionKey, sessionId); }
+    var referrerHost = '';
+    try { referrerHost = document.referrer ? new URL(document.referrer).hostname : ''; } catch (_) {}
+    var payload = {site_key:siteKey, visitor_id:visitorId, session_id:sessionId, page_path:location.pathname, referrer_host:referrerHost};
+    fetch(endpoint, {method:'POST', mode:'cors', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload), keepalive:true}).catch(function(){});
+  } catch (_) {}
+})();
