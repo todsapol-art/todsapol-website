@@ -3,6 +3,7 @@
   var siteKey = "todsapol-website";
   var endpoint = "https://hesqptegtvrsinrwfmem.supabase.co/functions/v1/track";
   try {
+    if (localStorage.getItem('todsapol_analytics_exclude') === '1') return;
     var visitorKey = 'todsapol_analytics_visitor';
     var sessionKey = 'todsapol_analytics_session';
     var visitorId = localStorage.getItem(visitorKey);
