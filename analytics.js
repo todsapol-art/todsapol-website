@@ -31,12 +31,12 @@
     var referrerHost = '';
     try { referrerHost = document.referrer ? new URL(document.referrer).hostname : ''; } catch (_) {}
     var currentPagePath = location.pathname + location.hash;
-    function send(payload, pathOverride) {
+    function send(payload, pathOverride, preferBeacon) {
       payload.site_key = siteKey;
       payload.visitor_id = visitorId;
       payload.session_id = getSessionId();
       payload.page_path = pathOverride || currentPagePath;
-      fetch(endpoint, {method:'POST', mode:'cors', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload), keepalive:true}).catch(function(){});
+      var body = JSON.stringify(payload);\n      if (preferBeacon && navigator.sendBeacon) {\n        try { if (navigator.sendBeacon(endpoint, new Blob([body], {type:'text/plain;charset=UTF-8'}))) return; } catch (_) {}\n      }\n      fetch(endpoint, {method:'POST', mode:'cors', headers:{'Content-Type':'application/json'}, body:body, keepalive:true}).catch(function(){});
     }
     function recordPageView() {
       var pagePath = location.pathname + location.hash;
@@ -50,7 +50,7 @@
     var active = document.visibilityState !== 'hidden';
     var activeSince = Date.now();
     var timeRemainderMs = 0;
-    function flushTime() {
+    function flushTime(preferBeacon) {
       var now = Date.now();
       if (active) { timeRemainderMs += Math.max(0, now - activeSince); activeSince = now; }
       var seconds = Math.floor(timeRemainderMs / 1000);
@@ -58,19 +58,19 @@
         timeRemainderMs -= seconds * 1000;
         while (seconds > 0) {
           var chunk = Math.min(seconds, 300);
-          send({event_type:'time', event_value:chunk}, currentPagePath);
+          send({event_type:'time', event_value:chunk}, currentPagePath, preferBeacon);
           seconds -= chunk;
         }
       }
     }
     recordPageView();
-    window.setInterval(flushTime, 15000);
+    window.setInterval(function() { flushTime(false); }, 5000);
     document.addEventListener('visibilitychange', function() {
-      if (document.visibilityState === 'hidden') { flushTime(); active = false; }
+      if (document.visibilityState === 'hidden') { flushTime(true); active = false; }
       else { active = true; activeSince = Date.now(); }
     });
-    window.addEventListener('pagehide', flushTime);
-    window.addEventListener('beforeunload', flushTime);
+    window.addEventListener('pagehide', function() { flushTime(true); });
+    window.addEventListener('beforeunload', function() { flushTime(true); });
     window.addEventListener('hashchange', function() { flushTime(); recordPageView(); });
 
     function recordScroll() {
