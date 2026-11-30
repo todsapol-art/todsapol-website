@@ -36,7 +36,11 @@
       payload.visitor_id = visitorId;
       payload.session_id = getSessionId();
       payload.page_path = pathOverride || currentPagePath;
-      var body = JSON.stringify(payload);\n      if (preferBeacon && navigator.sendBeacon) {\n        try { if (navigator.sendBeacon(endpoint, new Blob([body], {type:'text/plain;charset=UTF-8'}))) return; } catch (_) {}\n      }\n      fetch(endpoint, {method:'POST', mode:'cors', headers:{'Content-Type':'application/json'}, body:body, keepalive:true}).catch(function(){});
+      var body = JSON.stringify(payload);
+      if (preferBeacon && navigator.sendBeacon) {
+        try { if (navigator.sendBeacon(endpoint, new Blob([body], {type:'text/plain;charset=UTF-8'}))) return; } catch (_) {}
+      }
+      fetch(endpoint, {method:'POST', mode:'cors', headers:{'Content-Type':'application/json'}, body:body, keepalive:true}).catch(function(){});
     }
     function recordPageView() {
       var pagePath = location.pathname + location.hash;
