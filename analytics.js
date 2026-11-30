@@ -30,24 +30,23 @@
     var deviceType = isTablet ? 'tablet' : (/mobile|android|iphone|ipod/i.test(ua) ? 'mobile' : 'desktop');
     var referrerHost = '';
     try { referrerHost = document.referrer ? new URL(document.referrer).hostname : ''; } catch (_) {}
-    function send(payload) {
+    var currentPagePath = location.pathname + location.hash;
+    function send(payload, pathOverride) {
       payload.site_key = siteKey;
       payload.visitor_id = visitorId;
       payload.session_id = getSessionId();
-      payload.page_path = location.pathname + location.hash;
+      payload.page_path = pathOverride || currentPagePath;
       fetch(endpoint, {method:'POST', mode:'cors', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload), keepalive:true}).catch(function(){});
     }
-    var lastPath = '';
-    var scrollMilestones = {};
     function recordPageView() {
       var pagePath = location.pathname + location.hash;
-      if (pagePath === lastPath) return;
-      lastPath = pagePath;
+      if (pagePath === currentPagePath && window.__todsapolFirstViewRecorded) return;
+      currentPagePath = pagePath;
+      window.__todsapolFirstViewRecorded = true;
       scrollMilestones = {};
-      send({device_type:deviceType, referrer_host:referrerHost});
+      send({device_type:deviceType, referrer_host:referrerHost}, pagePath);
     }
-
-    // Active time is accumulated only while the tab is visible; hidden-tab idle time is excluded.
+    var scrollMilestones = {};
     var active = document.visibilityState !== 'hidden';
     var activeSince = Date.now();
     var timeRemainderMs = 0;
@@ -59,7 +58,7 @@
         timeRemainderMs -= seconds * 1000;
         while (seconds > 0) {
           var chunk = Math.min(seconds, 300);
-          send({event_type:'time', event_value:chunk});
+          send({event_type:'time', event_value:chunk}, currentPagePath);
           seconds -= chunk;
         }
       }
@@ -81,7 +80,7 @@
       [25,50,75,100].forEach(function(mark) {
         if (percent >= mark && !scrollMilestones[mark]) {
           scrollMilestones[mark] = true;
-          send({event_type:'scroll', event_label:'เลื่อนหน้าจอถึง ' + mark + '%', event_value:mark});
+          send({event_type:'scroll', event_label:'เลื่อนหน้าจอถึง ' + mark + '%', event_value:mark}, currentPagePath);
         }
       });
     }
@@ -99,20 +98,28 @@
       try { var u = new URL(raw, location.href); return (u.protocol === 'http:' || u.protocol === 'https:') ? u.host + u.pathname : u.protocol; }
       catch (_) { return ''; }
     }
+    function isContact(href, label) {
+      return /instagram\\.com|wa\\.me|line\\.me|tel:|mailto:|contact|book|จ้างงาน|ติดต่อ|สอบถาม|จองคิว/i.test(String(href || '') + ' ' + String(label || ''));
+    }
     document.addEventListener('click', function(event) {
-      var node = event.target && event.target.closest ? event.target.closest('img,a,button,[role="button"]') : null;
-      if (!node) return;
-      var image = node.tagName === 'IMG' ? node : (node.querySelector ? node.querySelector('img') : null);
+      var target = event.target;
+      if (!target || !target.closest) return;
+      var image = target.closest('img');
       if (image) {
-        var imageLabel = cleanLabel(image.getAttribute('alt') || image.getAttribute('title') || node.getAttribute('aria-label') || 'ภาพผลงาน');
-        send({event_type:'image_click', event_label:imageLabel, event_target:safeTarget(image.currentSrc || image.src), event_value:1});
+        var imageLabel = cleanLabel(image.getAttribute('alt') || image.getAttribute('title') || 'ภาพผลงาน');
+        send({event_type:'image_click', event_label:imageLabel, event_target:safeTarget(image.currentSrc || image.src), event_value:1}, currentPagePath);
+        var imageLink = image.closest('a');
+        if (imageLink && isContact(imageLink.getAttribute('href'), imageLink.innerText || imageLink.textContent)) {
+          send({event_type:'contact_click', event_label:cleanLabel(imageLink.getAttribute('aria-label') || imageLink.innerText || imageLink.textContent || imageLabel), event_target:safeTarget(imageLink.getAttribute('href')), event_value:1}, currentPagePath);
+        }
         return;
       }
+      var node = target.closest('a,button,[role="button"]');
+      if (!node) return;
       var href = node.getAttribute('href') || '';
       var label = cleanLabel(node.getAttribute('aria-label') || node.getAttribute('title') || node.innerText || node.textContent || href || 'ปุ่ม');
-      var lower = (href + ' ' + label).toLowerCase();
-      var isContact = /instagram\\.com|wa\\.me|line\\.me|tel:|mailto:|contact|book|จ้างงาน|ติดต่อ|สอบถาม|จองคิว/.test(lower);
-      send({event_type:isContact?'contact_click':'click', event_label:label, event_target:safeTarget(href), event_value:1});
+      var contact = isContact(href, label);
+      send({event_type:contact?'contact_click':'click', event_label:label, event_target:safeTarget(href), event_value:1}, currentPagePath);
     }, true);
   } catch (_) {}
 })();
