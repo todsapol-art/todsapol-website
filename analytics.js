@@ -97,13 +97,13 @@
     window.addEventListener('resize', recordScroll, {passive:true});
     setTimeout(recordScroll, 500);
 
-    function cleanLabel(value) { return String(value || '').replace(/\\s+/g,' ').trim().slice(0,120); }
+    function cleanLabel(value) { return String(value || '').replace(/\s+/g,' ').trim().slice(0,120); }
     function safeTarget(raw) {
       try { var u = new URL(raw, location.href); return (u.protocol === 'http:' || u.protocol === 'https:') ? u.host + u.pathname : u.protocol; }
       catch (_) { return ''; }
     }
     function isContact(href, label) {
-      return /instagram\\.com|wa\\.me|line\\.me|tel:|mailto:|contact|book|จ้างงาน|ติดต่อ|สอบถาม|จองคิว/i.test(String(href || '') + ' ' + String(label || ''));
+      return /instagram\.com|wa\.me|line\.me|tel:|mailto:|contact|book|จ้างงาน|ติดต่อ|สอบถาม|จองคิว/i.test(String(href || '') + ' ' + String(label || ''));
     }
     document.addEventListener('click', function(event) {
       var target = event.target;
