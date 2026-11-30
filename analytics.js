@@ -1,16 +1,19 @@
 (function(){
   'use strict';
   var siteKey = "todsapol-website";
-  var endpoint = "https://hesqptegtvrsinrwfmem.supabase.co/functions/v1/track";
+  var endpoint = 'https://hesqptegtvrsinrwfmem.supabase.co/functions/v1/track';
   try {
     if (localStorage.getItem('todsapol_analytics_exclude') === '1') return;
     var visitorKey = 'todsapol_analytics_visitor';
     var sessionKey = 'todsapol_analytics_session';
     var visitorId = localStorage.getItem(visitorKey);
-    if (!visitorId) { visitorId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'v-' + Date.now() + '-' + Math.random().toString(36).slice(2); localStorage.setItem(visitorKey, visitorId); }
+    if (!visitorId) {
+      visitorId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'v-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+      localStorage.setItem(visitorKey, visitorId);
+    }
     function getSessionId() {
-      var sessionId = sessionStorage.getItem(sessionKey);
       var activityKey = sessionKey + '_last_activity';
+      var sessionId = sessionStorage.getItem(sessionKey);
       var lastActivity = Number(sessionStorage.getItem(activityKey) || 0);
       if (!sessionId || !lastActivity || Date.now() - lastActivity > 30 * 60 * 1000) {
         sessionId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 's-' + Date.now() + '-' + Math.random().toString(36).slice(2);
@@ -22,22 +25,94 @@
     var ua = navigator.userAgent || '';
     var platform = navigator.platform || '';
     var touchPoints = Number(navigator.maxTouchPoints || 0);
-    var isIPad = /iPad/i.test(ua) ||
-      ((/Mac/i.test(platform) || /Macintosh/i.test(ua)) && touchPoints > 1);
+    var isIPad = /iPad/i.test(ua) || ((/Mac/i.test(platform) || /Macintosh/i.test(ua)) && touchPoints > 1);
     var isTablet = isIPad || /tablet|playbook|silk/i.test(ua);
-    var deviceType = isTablet ? 'tablet' :
-      /mobile|android|iphone|ipod/i.test(ua) ? 'mobile' : 'desktop';
+    var deviceType = isTablet ? 'tablet' : (/mobile|android|iphone|ipod/i.test(ua) ? 'mobile' : 'desktop');
     var referrerHost = '';
     try { referrerHost = document.referrer ? new URL(document.referrer).hostname : ''; } catch (_) {}
+    function send(payload) {
+      payload.site_key = siteKey;
+      payload.visitor_id = visitorId;
+      payload.session_id = getSessionId();
+      payload.page_path = location.pathname + location.hash;
+      fetch(endpoint, {method:'POST', mode:'cors', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload), keepalive:true}).catch(function(){});
+    }
     var lastPath = '';
+    var scrollMilestones = {};
     function recordPageView() {
       var pagePath = location.pathname + location.hash;
       if (pagePath === lastPath) return;
       lastPath = pagePath;
-      var payload = {site_key:siteKey, visitor_id:visitorId, session_id:getSessionId(), device_type:deviceType, page_path:pagePath, referrer_host:referrerHost};
-      fetch(endpoint, {method:'POST', mode:'cors', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload), keepalive:true}).catch(function(){});
+      scrollMilestones = {};
+      send({device_type:deviceType, referrer_host:referrerHost});
+    }
+
+    // Active time is accumulated only while the tab is visible; hidden-tab idle time is excluded.
+    var active = document.visibilityState !== 'hidden';
+    var activeSince = Date.now();
+    var timeRemainderMs = 0;
+    function flushTime() {
+      var now = Date.now();
+      if (active) { timeRemainderMs += Math.max(0, now - activeSince); activeSince = now; }
+      var seconds = Math.floor(timeRemainderMs / 1000);
+      if (seconds > 0) {
+        timeRemainderMs -= seconds * 1000;
+        while (seconds > 0) {
+          var chunk = Math.min(seconds, 300);
+          send({event_type:'time', event_value:chunk});
+          seconds -= chunk;
+        }
+      }
     }
     recordPageView();
-    window.addEventListener('hashchange', recordPageView);
+    window.setInterval(flushTime, 15000);
+    document.addEventListener('visibilitychange', function() {
+      if (document.visibilityState === 'hidden') { flushTime(); active = false; }
+      else { active = true; activeSince = Date.now(); }
+    });
+    window.addEventListener('pagehide', flushTime);
+    window.addEventListener('beforeunload', flushTime);
+    window.addEventListener('hashchange', function() { flushTime(); recordPageView(); });
+
+    function recordScroll() {
+      var doc = document.documentElement;
+      var max = Math.max(doc.scrollHeight, document.body ? document.body.scrollHeight : 0) - window.innerHeight;
+      var percent = max <= 0 ? 100 : Math.max(0, Math.min(100, Math.round((window.scrollY / max) * 100)));
+      [25,50,75,100].forEach(function(mark) {
+        if (percent >= mark && !scrollMilestones[mark]) {
+          scrollMilestones[mark] = true;
+          send({event_type:'scroll', event_label:'เลื่อนหน้าจอถึง ' + mark + '%', event_value:mark});
+        }
+      });
+    }
+    var scrollQueued = false;
+    window.addEventListener('scroll', function() {
+      if (scrollQueued) return;
+      scrollQueued = true;
+      window.requestAnimationFrame(function() { scrollQueued = false; recordScroll(); });
+    }, {passive:true});
+    window.addEventListener('resize', recordScroll, {passive:true});
+    setTimeout(recordScroll, 500);
+
+    function cleanLabel(value) { return String(value || '').replace(/\\s+/g,' ').trim().slice(0,120); }
+    function safeTarget(raw) {
+      try { var u = new URL(raw, location.href); return (u.protocol === 'http:' || u.protocol === 'https:') ? u.host + u.pathname : u.protocol; }
+      catch (_) { return ''; }
+    }
+    document.addEventListener('click', function(event) {
+      var node = event.target && event.target.closest ? event.target.closest('img,a,button,[role="button"]') : null;
+      if (!node) return;
+      var image = node.tagName === 'IMG' ? node : (node.querySelector ? node.querySelector('img') : null);
+      if (image) {
+        var imageLabel = cleanLabel(image.getAttribute('alt') || image.getAttribute('title') || node.getAttribute('aria-label') || 'ภาพผลงาน');
+        send({event_type:'image_click', event_label:imageLabel, event_target:safeTarget(image.currentSrc || image.src), event_value:1});
+        return;
+      }
+      var href = node.getAttribute('href') || '';
+      var label = cleanLabel(node.getAttribute('aria-label') || node.getAttribute('title') || node.innerText || node.textContent || href || 'ปุ่ม');
+      var lower = (href + ' ' + label).toLowerCase();
+      var isContact = /instagram\\.com|wa\\.me|line\\.me|tel:|mailto:|contact|book|จ้างงาน|ติดต่อ|สอบถาม|จองคิว/.test(lower);
+      send({event_type:isContact?'contact_click':'click', event_label:label, event_target:safeTarget(href), event_value:1});
+    }, true);
   } catch (_) {}
 })();
