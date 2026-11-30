@@ -68,7 +68,7 @@
       }
     }
     recordPageView();
-    window.setInterval(function() { flushTime(false); }, 5000);
+    window.setInterval(function() { flushTime(false); }, 1000);
     document.addEventListener('visibilitychange', function() {
       if (document.visibilityState === 'hidden') { flushTime(true); active = false; }
       else { active = true; activeSince = Date.now(); }
