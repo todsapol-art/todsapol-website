@@ -1,9 +1,11 @@
 (function(){
   'use strict';
+  if (window.__todsapolAnalyticsLoaded) return;
   var siteKey = "todsapol-website";
   var endpoint = 'https://hesqptegtvrsinrwfmem.supabase.co/functions/v1/track';
   try {
     if (localStorage.getItem('todsapol_analytics_exclude') === '1') return;
+    window.__todsapolAnalyticsLoaded = true;
     var visitorKey = 'todsapol_analytics_visitor';
     var sessionKey = 'todsapol_analytics_session';
     var visitorId = localStorage.getItem(visitorKey);
@@ -29,18 +31,46 @@
     var isTablet = isIPad || /tablet|playbook|silk/i.test(ua);
     var deviceType = isTablet ? 'tablet' : (/mobile|android|iphone|ipod/i.test(ua) ? 'mobile' : 'desktop');
     var referrerHost = '';
-    try { referrerHost = document.referrer ? new URL(document.referrer).hostname : ''; } catch (_) {}
+    try {
+      if (document.referrer) {
+        var referrerUrl = new URL(document.referrer);
+        referrerHost = referrerUrl.hostname;
+        if (referrerUrl.hostname === 'todsapol-art.github.io') {
+          var referrerPath = referrerUrl.pathname.replace(/\\/+$/, '');
+          if (referrerPath && referrerPath !== '/') referrerHost += referrerPath;
+        }
+      }
+    } catch (_) {}
     var currentPagePath = location.pathname + location.hash;
-    function send(payload, pathOverride, preferBeacon) {
-      payload.site_key = siteKey;
-      payload.visitor_id = visitorId;
-      payload.session_id = getSessionId();
-      payload.page_path = pathOverride || currentPagePath;
-      var body = JSON.stringify(payload);
+    var lastObservedSessionId = null;
+    function postPayload(body, preferBeacon) {
       if (preferBeacon && navigator.sendBeacon) {
         try { if (navigator.sendBeacon(endpoint, new Blob([body], {type:'text/plain;charset=UTF-8'}))) return; } catch (_) {}
       }
       fetch(endpoint, {method:'POST', mode:'cors', headers:{'Content-Type':'application/json'}, body:body, keepalive:true}).catch(function(){});
+    }
+    function send(payload, pathOverride, preferBeacon) {
+      var activeSessionId = getSessionId();
+      var pagePath = pathOverride || currentPagePath;
+      // If the browser session expires while this page remains open, create a page-view
+      // record for the new session before recording its first behavior event.
+      if (lastObservedSessionId && activeSessionId !== lastObservedSessionId && payload.event_type) {
+        var sessionStartBody = JSON.stringify({
+          site_key:siteKey,
+          visitor_id:visitorId,
+          session_id:activeSessionId,
+          page_path:pagePath,
+          device_type:deviceType,
+          referrer_host:referrerHost
+        });
+        postPayload(sessionStartBody, false);
+      }
+      lastObservedSessionId = activeSessionId;
+      payload.site_key = siteKey;
+      payload.visitor_id = visitorId;
+      payload.session_id = activeSessionId;
+      payload.page_path = pagePath;
+      postPayload(JSON.stringify(payload), preferBeacon);
     }
     function recordPageView() {
       var pagePath = location.pathname + location.hash;
