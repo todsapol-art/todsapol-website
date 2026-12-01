@@ -142,12 +142,12 @@
     }
     function contactChannel(href, label) {
       var value = String(href || '') + ' ' + String(label || '');
-      if (/instagram\\.com/i.test(value)) return 'Instagram';
-      if (/line\\.me|lin\\.ee|line\\.biz/i.test(value) || /\\bLINE\\b|ไลน์/i.test(value)) return 'LINE';
-      if (/facebook\\.com|fb\\.com|m\\.me/i.test(value) || /\\bfacebook\\b/i.test(value)) return 'Facebook';
-      if (/wa\\.me|whatsapp\\.com/i.test(value) || /whatsapp/i.test(value)) return 'WhatsApp';
-      if (/^\\s*tel:|โทรศัพท์|โทรหา|โทรเลย/i.test(value)) return 'โทรศัพท์';
-      if (/^\\s*mailto:|อีเมล|email/i.test(value)) return 'อีเมล';
+      if (/instagram\.com/i.test(value)) return 'Instagram';
+      if (/line\.me|lin\.ee|line\.biz/i.test(value) || /\bLINE\b|ไลน์/i.test(value)) return 'LINE';
+      if (/facebook\.com|fb\.com|m\.me/i.test(value) || /\bfacebook\b/i.test(value)) return 'Facebook';
+      if (/wa\.me|whatsapp\.com/i.test(value) || /whatsapp/i.test(value)) return 'WhatsApp';
+      if (/^\s*tel:|โทรศัพท์|โทรหา|โทรเลย/i.test(value)) return 'โทรศัพท์';
+      if (/^\s*mailto:|อีเมล|email/i.test(value)) return 'อีเมล';
       if (/contact|book|จ้างงาน|ติดต่อ|สอบถาม|จองคิว|นัดหมาย/i.test(value)) return 'ช่องทางติดต่ออื่น';
       return '';
     }
@@ -169,7 +169,8 @@
       if (!node) return;
       var href = node.getAttribute('href') || '';
       var label = cleanLabel(node.getAttribute('aria-label') || node.getAttribute('title') || node.innerText || node.textContent || href || 'ปุ่ม');
-      var channel = contactChannel(href, label);\n      send({event_type:channel?'contact_click':'click', event_label:channel || label, event_target:safeTarget(href), event_value:1}, currentPagePath);
+      var channel = contactChannel(href, label);
+      send({event_type:channel?'contact_click':'click', event_label:channel || label, event_target:safeTarget(href), event_value:1}, currentPagePath);
     }, true);
   } catch (_) {}
 })();
