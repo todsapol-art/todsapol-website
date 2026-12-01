@@ -36,7 +36,7 @@
         var referrerUrl = new URL(document.referrer);
         referrerHost = referrerUrl.hostname;
         if (referrerUrl.hostname === 'todsapol-art.github.io') {
-          var referrerPath = referrerUrl.pathname.replace(/\\/+$/, '');
+          var referrerPath = referrerUrl.pathname.replace(/\/+$/, '');
           if (referrerPath && referrerPath !== '/') referrerHost += referrerPath;
         }
       }
