@@ -105,6 +105,14 @@
     });
     window.addEventListener('pagehide', function() { flushTime(true); });
     window.addEventListener('beforeunload', function() { flushTime(true); });
+    window.addEventListener('pageshow', function(event) {
+      if (event.persisted) {
+        active = document.visibilityState !== 'hidden';
+        activeSince = Date.now();
+        window.__todsapolFirstViewRecorded = false;
+        recordPageView();
+      }
+    });
     window.addEventListener('hashchange', function() { flushTime(); recordPageView(); });
 
     function recordScroll() {
