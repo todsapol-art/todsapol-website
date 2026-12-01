@@ -140,8 +140,16 @@
       try { var u = new URL(raw, location.href); return (u.protocol === 'http:' || u.protocol === 'https:') ? u.host + u.pathname : u.protocol; }
       catch (_) { return ''; }
     }
-    function isContact(href, label) {
-      return /instagram\.com|wa\.me|line\.me|tel:|mailto:|contact|book|จ้างงาน|ติดต่อ|สอบถาม|จองคิว/i.test(String(href || '') + ' ' + String(label || ''));
+    function contactChannel(href, label) {
+      var value = String(href || '') + ' ' + String(label || '');
+      if (/instagram\\.com/i.test(value)) return 'Instagram';
+      if (/line\\.me|lin\\.ee|line\\.biz/i.test(value) || /\\bLINE\\b|ไลน์/i.test(value)) return 'LINE';
+      if (/facebook\\.com|fb\\.com|m\\.me/i.test(value) || /\\bfacebook\\b/i.test(value)) return 'Facebook';
+      if (/wa\\.me|whatsapp\\.com/i.test(value) || /whatsapp/i.test(value)) return 'WhatsApp';
+      if (/^\\s*tel:|โทรศัพท์|โทรหา|โทรเลย/i.test(value)) return 'โทรศัพท์';
+      if (/^\\s*mailto:|อีเมล|email/i.test(value)) return 'อีเมล';
+      if (/contact|book|จ้างงาน|ติดต่อ|สอบถาม|จองคิว|นัดหมาย/i.test(value)) return 'ช่องทางติดต่ออื่น';
+      return '';
     }
     document.addEventListener('click', function(event) {
       var target = event.target;
@@ -151,8 +159,9 @@
         var imageLabel = cleanLabel(image.getAttribute('alt') || image.getAttribute('title') || 'ภาพผลงาน');
         send({event_type:'image_click', event_label:imageLabel, event_target:safeTarget(image.currentSrc || image.src), event_value:1}, currentPagePath);
         var imageLink = image.closest('a');
-        if (imageLink && isContact(imageLink.getAttribute('href'), imageLink.innerText || imageLink.textContent)) {
-          send({event_type:'contact_click', event_label:cleanLabel(imageLink.getAttribute('aria-label') || imageLink.innerText || imageLink.textContent || imageLabel), event_target:safeTarget(imageLink.getAttribute('href')), event_value:1}, currentPagePath);
+        if (imageLink) {
+          var imageContactChannel = contactChannel(imageLink.getAttribute('href'), imageLink.getAttribute('aria-label') || imageLink.innerText || imageLink.textContent);
+          if (imageContactChannel) send({event_type:'contact_click', event_label:imageContactChannel, event_target:safeTarget(imageLink.getAttribute('href')), event_value:1}, currentPagePath);
         }
         return;
       }
@@ -160,8 +169,7 @@
       if (!node) return;
       var href = node.getAttribute('href') || '';
       var label = cleanLabel(node.getAttribute('aria-label') || node.getAttribute('title') || node.innerText || node.textContent || href || 'ปุ่ม');
-      var contact = isContact(href, label);
-      send({event_type:contact?'contact_click':'click', event_label:label, event_target:safeTarget(href), event_value:1}, currentPagePath);
+      var channel = contactChannel(href, label);\n      send({event_type:channel?'contact_click':'click', event_label:channel || label, event_target:safeTarget(href), event_value:1}, currentPagePath);
     }, true);
   } catch (_) {}
 })();
