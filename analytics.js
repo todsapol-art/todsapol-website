@@ -141,8 +141,6 @@
       catch (_) { return ''; }
     }
     function contactChannel(href, label) {
-      // In-page menu links (#contact etc.) only scroll the page; they are not a contact.
-      if (String(href || '').charAt(0) === '#') return '';
       var value = String(href || '') + ' ' + String(label || '');
       if (/instagram\.com/i.test(value)) return 'Instagram';
       if (/line\.me|lin\.ee|line\.biz/i.test(value) || /\bLINE\b|ไลน์/i.test(value)) return 'LINE';
